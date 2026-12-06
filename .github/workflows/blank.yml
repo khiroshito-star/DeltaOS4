@@ -1,0 +1,71 @@
+name: Build DeltaOS APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # Optional: your own signing key from repo secrets (Settings > Secrets > Actions).
+      # Without these secrets the bundled dev key is used, so every build still installs as an update.
+      - name: Decode signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DELTAOS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "DELTAOS_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APK
+        env:
+          DELTAOS_KEYSTORE_PASSWORD: ${{ secrets.DELTAOS_KEYSTORE_PASSWORD }}
+          DELTAOS_KEY_ALIAS: ${{ secrets.DELTAOS_KEY_ALIAS }}
+          DELTAOS_KEY_PASSWORD: ${{ secrets.DELTAOS_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/DeltaOS-v1.0.${{ github.run_number }}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeltaOS-APK
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Publish to Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: DeltaOS build ${{ github.run_number }}
+          files: out/*.apk
+          make_latest: true
