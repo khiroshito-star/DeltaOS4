@@ -29,12 +29,9 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      # Optional: your own signing key from repo secrets (Settings > Secrets > Actions).
-      # Without these secrets the bundled dev key is used, so every build still installs as an update.
       - name: Decode signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.DELTAOS_KEYSTORE_BASE64 }}
@@ -49,7 +46,7 @@ jobs:
           DELTAOS_KEYSTORE_PASSWORD: ${{ secrets.DELTAOS_KEYSTORE_PASSWORD }}
           DELTAOS_KEY_ALIAS: ${{ secrets.DELTAOS_KEY_ALIAS }}
           DELTAOS_KEY_PASSWORD: ${{ secrets.DELTAOS_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace assembleRelease
+        run: gradle --no-daemon --stacktrace assembleRelease
 
       - name: Rename APK
         run: |
